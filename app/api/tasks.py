@@ -1,4 +1,4 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from pydantic import ValidationError
 from app.database import SessionLocal
@@ -19,7 +19,7 @@ def create_user_task():
     current_user_id = int(get_jwt_identity())
 
     try:
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
         create_request = CreateTaskRequest.model_validate(payload)
     except ValidationError as exc:
         return {"error": "Invalid request data", 
@@ -33,7 +33,8 @@ def create_user_task():
     except InvalidDateTimeError as e:
         return {"error": str(e)}, 400
     except Exception:
-            return {"error": "Internal Server Error"}, 500
+        current_app.logger.exception("Failed to create task")
+        return {"error": "Internal Server Error"}, 500
 
     finally:
         db.close()
@@ -79,7 +80,7 @@ def update_user_task(task_id: int):
     current_user_id = int(get_jwt_identity())
 
     try:
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
         update_request = UpdateTaskRequest.model_validate(payload)
 
     except ValidationError as exc:
@@ -100,7 +101,8 @@ def update_user_task(task_id: int):
         return {"error": str(e)}, 400
     
     except Exception:
-            return {"error": "Internal Server Error"}, 500
+        current_app.logger.exception("Failed to create task")
+        return {"error": "Internal Server Error"}, 500
     
     finally:
         db.close()
@@ -117,8 +119,8 @@ def delete_user_task(task_id: int):
         delete_task(db=db, task_id=task_id, user_id=current_user_id)
     except TaskNotFoundError as exc:
         return {"error": str(exc)}, 404
-    except Exception as e:
-        print(f"Error encountered in delete route: {e}")
+    except Exception:
+        current_app.logger.exception("Failed to delete task %s", task_id)
         return {"error": "Internal Server Error"}, 500
     finally:
         db.close()

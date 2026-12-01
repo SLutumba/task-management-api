@@ -11,4 +11,4 @@ def get_db_url():
     elif environment == "test":
         return "sqlite:///test.db"
 
-    return ""
+    raise ValueError("APP_ENV must be dev or test")
