@@ -17,11 +17,11 @@ def health_check():
 def register():
 
     try:
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
         register_request = RegisterUserRequest.model_validate(payload)
     except ValidationError as exc:
         return {"error": "Invalid request data",
-                "details": exc.errors()[0]["msg"]}, 400 # Removed the input from the error message BUT error message seems to vague: (MUST FIX)
+                "details": exc.errors()[0]["msg"]}, 400
 
     db = SessionLocal()
     try:
@@ -41,7 +41,7 @@ def register():
 def login():
     
     try:
-        payload = request.get_json()
+        payload = request.get_json(silent=True)
         login_request = LoginUserRequest.model_validate(payload)
     except ValidationError as exc:
         return {"error": "Invalid request data",

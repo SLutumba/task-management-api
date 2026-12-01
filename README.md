@@ -47,9 +47,9 @@ python -m flask --app main run
 
 The server listens at `http://127.0.0.1:5000`. `config.py` loads `.env` through python-dotenv; existing shell variables take precedence. You can put `APP_ENV=dev` and a generated `JWT_SECRET_KEY` in your local, untracked `.env` instead. Never commit that file. Changing the secret invalidates tokens signed with the previous value.
 
-`APP_ENV=dev` selects `app/database.db`, and `APP_ENV=test` selects `test.db`. If APP_ENV is absent after loading `.env`, configuration defaults to `dev`. Unsupported values still return an empty database URL and fail engine initialization. Configuration is read on import, so select the environment and provide the JWT secret before importing the application.
+`APP_ENV=dev` selects `app/database.db`, and `APP_ENV=test` selects `test.db`. If APP_ENV is absent after loading `.env`, configuration defaults to `dev`. Unsupported values fail startup with a configuration error. Configuration is read on import, so select the environment and provide the JWT secret before importing the application.
 
-For PowerShell, activate with `.\venv\Scripts\Activate.ps1` and set variables with `$env:APP_ENV = "dev"` and `$env:JWT_SECRET_KEY = "your-generated-secret"`.
+For PowerShell, activate with `.\venv\Scripts\Activate.ps1` and set variables with `$env:APP_ENV = "dev"` and `$env:JWT_SECRET_KEY = python -c 'import secrets; print(secrets.token_hex(32))'`.
 
 SQLite tables are created on application import, and local data is stored in `app/database.db`, relative to the working directory. Table creation does not migrate an existing schema. Schema migrations have not been added yet.
 
@@ -154,14 +154,14 @@ Usernames must have at least three characters after stripping whitespace and at 
 From the repository root, with your virtual environment active:
 
 ```bash
-export JWT_SECRET_KEY='local-test-only-secret-at-least-32-characters'
+export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 python -m pytest -v
 ```
 
 PowerShell equivalent:
 
 ```powershell
-$env:JWT_SECRET_KEY = 'local-test-only-secret-at-least-32-characters'
+$env:JWT_SECRET_KEY = python -c 'import secrets; print(secrets.token_hex(32))'
 python -m pytest -v
 ```
 
@@ -173,18 +173,16 @@ Fixtures check that the engine points to `test.db`, drop and recreate its tables
 |---|---:|---|
 | `tests/test_auth.py` | 17 | Registration, independent duplicate checks, login and missing fields |
 | `tests/test_tasks.py` | 71 | JWT rejection, task CRUD, ownership, validation, nullable fields and UTC date round trips |
-| `tests/test_auth_boundaries.py` | 10 | Password character/byte boundaries, response redaction and consistent credential errors |
+| `tests/test_auth_boundaries.py` | 14 | Password character/byte boundaries, response redaction and consistent credential errors |
 
-The suite passed against an isolated copy of the application on 18 September 2026 using Python 3.13.1. Tests assert responses and persisted state, including that rejected operations leave tasks unchanged. They are regression coverage, not an exhaustive security audit or concurrency test.
+Tests assert HTTP responses and persisted state, including that rejected operations leave tasks unchanged.
 
-## Remaining work
+## Tradeoffs
 
-- Give unsupported `APP_ENV` values a clear error; the missing-value development default now works.
-- Standardize the JSON error envelope across application, JWT and framework errors.
-- Decide whether date responses should use ISO 8601 to match request input. Current responses use HTTP date strings at second precision.
-- Add CI and database migrations; test concurrency and unexpected database failures separately.
-
-Filtering, pagination, refresh/logout endpoints and deployment are not implemented. These are separate enhancements; the current task workflow does not depend on them.
+- SQLite keeps setup lightweight. A deployed service needs explicit schema migrations and concurrency testing before switching to a shared database.
+- Each task lookup is scoped to the JWT user ID. This keeps missing tasks and tasks owned by another user indistinguishable at the HTTP boundary.
+- A missing or short JWT signing key prevents application startup, and debug mode is opt-in via the Flask CLI. Rotating the signing key invalidates existing tokens.
+- Date responses use HTTP date strings at second precision. Request dates use timezone-aware ISO 8601.
 
 ## License
 

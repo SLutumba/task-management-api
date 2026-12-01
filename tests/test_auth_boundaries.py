@@ -41,3 +41,13 @@ def test_wrong_password_and_unknown_account_have_same_response(client):
         'email': 'unknown@example.com', 'password': 'WrongPassword123',
     })
     assert check(known, 401) == check(unknown, 401)
+
+
+@pytest.mark.parametrize("path", ["/users/register", "/users/login"])
+@pytest.mark.parametrize(
+    ("body", "content_type"), [("{", "application/json"), ("text", "text/plain")]
+)
+def test_invalid_json_uses_api_error_envelope(client, path, body, content_type):
+    response = client.post(path, data=body, content_type=content_type)
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "Invalid request data"
